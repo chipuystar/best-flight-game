@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Ridge Run — sunset flight game</title>
+<style>
+  @font-face { font-family: 'Bungee'; src: url('./fonts/bungee-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Chakra Petch'; src: url('./fonts/chakra-petch-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+  @font-face { font-family: 'Chakra Petch'; src: url('./fonts/chakra-petch-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #160f2e; font-family: 'Chakra Petch', system-ui, sans-serif; color: #eaf6ff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hidden { display: none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; transition: opacity .3s; }
+  #hud.dim { opacity: 0.35; }
+  .panel { background: rgba(8, 18, 34, 0.72); border: 1px solid rgba(34, 230, 255, 0.35); border-radius: 10px; backdrop-filter: blur(2px); box-shadow: 0 0 18px rgba(34, 230, 255, 0.15); }
+  .label { font-size: 11px; letter-spacing: 2px; color: #8fb8cc; text-transform: uppercase; }
+  .big { font-family: 'Bungee', 'Chakra Petch', sans-serif; font-size: 26px; line-height: 1.05; color: #fff; text-shadow: 0 0 12px rgba(34, 230, 255, 0.7); }
+  .big.amber { color: #ffc53d; text-shadow: 0 0 12px rgba(255, 197, 61, 0.7); }
+  #hud-tl { position: absolute; top: 14px; left: 14px; padding: 10px 14px; display: flex; gap: 22px; }
+  #hud-tl .cell { min-width: 92px; }
+  #hud-tr { position: absolute; top: 14px; right: 14px; padding: 10px 14px; text-align: right; min-width: 190px; }
+  #hud-time { font-size: 26px; }
+  #hud-time.low { color: #ff4d5e; text-shadow: 0 0 12px rgba(255, 77, 94, 0.8); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.45; } }
+  #hud-tc { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 18px; text-align: center; }
+  #hud-rings { font-family: 'Bungee', sans-serif; font-size: 17px; color: #ffc53d; text-shadow: 0 0 10px rgba(255, 197, 61, 0.7); letter-spacing: 1px; }
+  #hud-best { font-size: 11px; letter-spacing: 2px; color: #8fb8cc; margin-top: 2px; }
+  #hud-bl { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 12px; align-items: flex-end; }
+  #horizon { width: 104px; height: 104px; border-radius: 50%; overflow: hidden; position: relative; border: 2px solid rgba(34, 230, 255, 0.5); background: #0a1424; }
+  #horizon-inner { position: absolute; inset: -60px; background: linear-gradient(#ff7a3c 0 50%, #123a2a 50% 100%); }
+  #horizon::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 3px; margin: -1px 0 0 -22px; background: #fff; box-shadow: 0 0 8px #22e6ff; }
+  .bars { display: flex; gap: 8px; }
+  .bar { width: 16px; height: 104px; border: 1px solid rgba(34, 230, 255, 0.4); border-radius: 6px; position: relative; overflow: hidden; background: rgba(8, 18, 34, 0.7); }
+  .bar > div { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(#22e6ff, #1a9fd8); }
+  #boost-fill { background: linear-gradient(#ff4d9d, #ffc53d); }
+  .bar-label { font-size: 9px; letter-spacing: 1px; color: #8fb8cc; text-align: center; margin-top: 4px; }
+  #hud-br { position: absolute; right: 14px; bottom: 14px; padding: 9px 12px; font-size: 12px; line-height: 1.7; color: #cfe8f5; text-align: right; }
+  #hud-br b { color: #ffc53d; }
+  #hud-msg { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-family: 'Bungee', sans-serif; font-size: 34px; color: #ffc53d; text-shadow: 0 0 18px rgba(255, 197, 61, 0.9), 0 2px 0 rgba(0,0,0,0.4); letter-spacing: 1px; }
+  #hud-flash { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); font-family: 'Bungee', sans-serif; font-size: 22px; color: #22e6ff; text-shadow: 0 0 16px rgba(34, 230, 255, 0.9); }
+  #ring-marker { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; display: none; text-align: center; }
+  #ring-marker .diamond { width: 30px; height: 30px; margin: 0 auto; border: 3px solid #ffc53d; transform: rotate(45deg); box-shadow: 0 0 14px rgba(255, 197, 61, 0.9), inset 0 0 10px rgba(255, 197, 61, 0.6); animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: rotate(45deg) scale(1.18); } }
+  #ring-dist { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #ffc53d; text-shadow: 0 1px 4px #000; }
+
+  /* ---------- Screens ---------- */
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(rgba(10, 6, 30, 0.25), rgba(10, 6, 30, 0.72)); }
+  .kicker { font-size: 13px; letter-spacing: 5px; color: #22e6ff; text-transform: uppercase; text-shadow: 0 0 10px rgba(34, 230, 255, 0.8); }
+  h1.title { font-family: 'Bungee', sans-serif; font-size: min(84px, 11vw); line-height: 0.95; margin: 12px 0 6px; color: #fff; text-shadow: 0 0 24px rgba(255, 122, 60, 0.85), 0 0 60px rgba(255, 77, 157, 0.5), 0 4px 0 rgba(0,0,0,0.35); }
+  h1.title .neon { color: #ffc53d; }
+  .subtitle { font-size: 16px; color: #d8ecf7; max-width: 560px; line-height: 1.55; margin: 0 20px 18px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 22px; }
+  .controls span { font-size: 12px; letter-spacing: 1px; padding: 7px 12px; border: 1px solid rgba(34, 230, 255, 0.35); border-radius: 20px; background: rgba(8, 18, 34, 0.6); }
+  .controls b { color: #ffc53d; }
+  .btn { pointer-events: auto; cursor: pointer; font-family: 'Bungee', sans-serif; font-size: 20px; letter-spacing: 1px; color: #1a0b00; background: linear-gradient(#ffd166, #ff7a3c); border: none; border-radius: 12px; padding: 14px 34px; box-shadow: 0 0 26px rgba(255, 122, 60, 0.65), 0 4px 0 #a83c12; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 0 18px rgba(255, 122, 60, 0.6), 0 2px 0 #a83c12; }
+  .best-line { margin-top: 16px; font-size: 13px; letter-spacing: 3px; color: #8fb8cc; }
+  #end-score { font-family: 'Bungee', sans-serif; font-size: 64px; color: #ffc53d; text-shadow: 0 0 22px rgba(255, 197, 61, 0.8); margin: 6px 0; }
+  #end-detail { font-size: 15px; letter-spacing: 2px; color: #d8ecf7; margin-bottom: 20px; }
+  #end-title { font-family: 'Bungee', sans-serif; font-size: min(56px, 9vw); color: #fff; text-shadow: 0 0 22px rgba(34, 230, 255, 0.8); margin: 0; }
+  .hint { margin-top: 18px; font-size: 12px; color: #8fb8cc; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Neon Ridge Run: fly the jet through the neon rings down the river valley"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+
+<div id="hud">
+  <div id="hud-tl" class="panel">
+    <div class="cell"><div class="label">Altitude</div><div class="big" id="hud-alt">0 m</div><div class="label" id="hud-vsi">+0 m/s</div></div>
+    <div class="cell"><div class="label">Speed</div><div class="big" id="hud-spd">0 km/h</div><div class="label">Throttle · Shift / Ctrl</div></div>
+    <div class="cell"><div class="label">Heading</div><div class="big" id="hud-hdg">000° N</div><div class="label">Arrows / WASD + mouse</div></div>
+  </div>
+  <div id="hud-tc" class="panel"><div id="hud-rings">RING 0 / 12</div><div id="hud-best">BEST 0</div></div>
+  <div id="hud-tr" class="panel">
+    <div class="label">Score</div><div class="big amber" id="hud-score">00000</div>
+    <div class="label">Time left</div><div class="big" id="hud-time">2:30</div>
+  </div>
+  <div id="hud-bl">
+    <div id="horizon"><div id="horizon-inner"></div></div>
+    <div class="bars">
+      <div><div class="bar"><div id="throttle-fill" style="height:55%"></div></div><div class="bar-label">THR</div></div>
+      <div><div class="bar"><div id="boost-fill" style="height:0%"></div></div><div class="bar-label">BOOST</div></div>
+    </div>
+  </div>
+  <div id="hud-br" class="panel"><b>← →</b> bank &amp; turn &nbsp; <b>↑ ↓</b> climb / dive<br><b>Shift</b> throttle up &nbsp; <b>Space</b> boost<br><b>P</b> pause &nbsp; <b>R</b> restart</div>
+  <div id="hud-msg"></div>
+  <div id="hud-flash"></div>
+  <div id="ring-marker"><div class="diamond"></div><div id="ring-dist"></div></div>
+</div>
+
+<div id="screen-title" class="screen">
+  <div class="kicker">Sunset Valley · 12 Neon Rings · 150 Seconds</div>
+  <h1 class="title">NEON<br><span class="neon">RIDGE RUN</span></h1>
+  <p class="subtitle">Take off from the runway at golden hour, chase the gold ring down the river valley, thread all twelve neon rings before the clock runs out — and don’t kiss the mountains.</p>
+  <div class="controls">
+    <span><b>← → / A D</b> bank &amp; turn</span>
+    <span><b>↑ ↓ / W S</b> climb &amp; dive</span>
+    <span><b>Shift / Ctrl</b> throttle</span>
+    <span><b>Space</b> boost</span>
+    <span><b>Mouse</b> gentle steer</span>
+    <span><b>P</b> pause</span>
+  </div>
+  <button class="btn" id="btn-start">▶ &nbsp;TAKE OFF</button>
+  <div class="best-line" id="title-best">BEST 0</div>
+  <div class="hint">DESKTOP CHROME · KEYBOARD + MOUSE · PLAYS OFFLINE</div>
+</div>
+
+<div id="screen-pause" class="screen hidden">
+  <div class="kicker">Paused</div>
+  <h1 class="title" style="font-size:min(54px,8vw)">HOLDING<br><span class="neon">PATTERN</span></h1>
+  <p class="subtitle">The valley waits. Press P or click below to keep flying.</p>
+  <button class="btn" id="btn-resume">▶ &nbsp;KEEP FLYING</button>
+</div>
+
+<div id="screen-end" class="screen hidden">
+  <div class="kicker">Neon Ridge Run</div>
+  <h1 id="end-title">MISSION COMPLETE</h1>
+  <div id="end-score">00000</div>
+  <div id="end-detail"></div>
+  <button class="btn" id="btn-again">↻ &nbsp;FLY AGAIN</button>
+  <div class="hint">PRESS ENTER OR CLICK FLY AGAIN · R RESTARTS ANY TIME</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
